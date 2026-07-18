@@ -1,0 +1,318 @@
+/* =========================================================================
+ * Jumper — Game (core controller)
+ *
+ * Owns all mutable game state and the per-frame update loop. It coordinates
+ * the Player, Spawner, Renderer, Menu and Editor modules. Rendering and
+ * input are delegated to their respective modules; this class focuses on
+ * game rules (state machine, scoring, collisions, level progression).
+ * ========================================================================= */
+
+import {
+  W, GROUND_Y, CEIL_Y
+} from '../config/constants.js';
+import { LEVELS, LAST_BUILTIN, isCustomLevel } from '../config/levels.js';
+import { MODES } from '../config/modes.js';
+import { CUBES } from '../config/cubes.js';
+import { settings } from '../core/storage.js';
+import { Player } from '../entities/player.js';
+import { Spawner } from '../entities/spawner.js';
+import { hitsSpike, surfaceAt, circleHitsSquare } from '../entities/collision.js';
+import { Renderer } from '../render/renderer.js';
+import { Menu } from '../ui/menu.js';
+import { Editor } from '../ui/editor.js';
+import { randomEggMessage, randomEggChar } from '../config/eggs.js';
+
+export class Game {
+  constructor(ctx, els) {
+    this.ctx = ctx;
+    this.els = els;
+
+    // Selections (loaded from storage, clamped to valid ranges)
+    this.currentCube = this._clamp(settings.cube, CUBES.length);
+    this.currentLevel = this._clamp(settings.level, LEVELS.length);
+    this.currentMode = this._clamp(settings.mode, MODES.length);
+
+    this.player = new Player();
+    this.spawner = new Spawner();
+    this.renderer = new Renderer(ctx);
+
+    // State machine: 'menu' | 'playing' | 'dead' | 'editor'
+    this.state = 'menu';
+    this.gravityDir = 1;
+    this.holding = false;
+
+    // World entities
+    this.obstacles = [];
+    this.orbs = [];
+    this.blocks = [];
+    this.slopes = [];
+    this.particles = [];
+    this.cameos = [];
+
+    // Run state
+    this.speed = 6;
+    this.distance = 0;
+    this.score = 0;
+    this.best = settings.best;
+    this.levelLen = 4000;
+    this.baseLen = 4000;
+    this.bgOffset = 0;
+    this.bannerTimer = 0;
+    this.bannerText = '';
+    this.customPlay = null;
+    this.orbsHeld = 0;
+    this.orbBoostTimer = 0;
+    this.eggText = '';
+    this.eggTimer = 0;
+
+    // UI modules
+    this.menu = new Menu(this, els, () => this.editor.open());
+    this.editor = new Editor(this, els);
+  }
+
+  _clamp(v, len) {
+    v = v | 0;
+    return v >= 0 && v < len ? v : 0;
+  }
+
+  // ---- lifecycle --------------------------------------------------------
+  reset() {
+    const L = LEVELS[this.currentLevel];
+    const isCustom = isCustomLevel(this.currentLevel) && this.customPlay;
+
+    this.player.reset();
+    this.speed = L.startSpeed;
+    this.distance = 0;
+    this.score = 0;
+    this.obstacles = isCustom ? this.customPlay.obs.slice() : [];
+    this.orbs = isCustom ? this.customPlay.orbsL.slice() : [];
+    this.blocks = isCustom ? this.customPlay.blocksL.slice() : [];
+    this.slopes = [];
+    this.particles = [];
+    this.cameos = [];
+    this.spawner.reset();
+    this.player.onSlope = false;
+    this.player.slopeAngle = 0;
+    this.orbsHeld = 0;
+    this.orbBoostTimer = 0;
+    this.eggText = '';
+    this.eggTimer = 0;
+    this.baseLen = isCustom ? this.customPlay.endX : L.len;
+    this.levelLen = this.baseLen;
+    this.gravityDir = 1;
+    this.holding = false;
+    this.bannerText = 'LEVEL ' + (this.currentLevel + 1) + ' — ' + L.name +
+      '  [' + MODES[this.currentMode].name + ']';
+    this.bannerTimer = 110;
+    this.state = 'playing';
+    this.els.menu.classList.add('hidden');
+    this.els.editor.classList.add('hidden');
+  }
+
+  // ---- input handlers ---------------------------------------------------
+  onPress() {
+    if (this.state === 'menu' || this.state === 'dead') { this.reset(); return; }
+    if (this.state !== 'playing') return;
+    const M = MODES[this.currentMode].id;
+    if (M === 'cube') {
+      if (this.player.onGround) this.player.jump();
+    } else if (M === 'ball' || M === 'spider') {
+      this._flipGravity();
+    } else if (M === 'ship' || M === 'wave') {
+      this.holding = true;
+    }
+    this._tryUseOrb();
+  }
+
+  onRelease() {
+    this.holding = false;
+  }
+
+  _flipGravity() {
+    this.gravityDir *= -1;
+    if (MODES[this.currentMode].id === 'spider') {
+      this.player.y = (this.gravityDir === 1) ? GROUND_Y : CEIL_Y;
+      this.player.vy = 0;
+    }
+  }
+
+  _tryUseOrb() {
+    if (this.state !== 'playing' || this.orbsHeld <= 0) return;
+    this.orbsHeld--;
+    const M = MODES[this.currentMode].id;
+    const boost = this.player.applyOrbBoost(M, this.gravityDir);
+    if (M === 'wave') this.orbBoostTimer = boost;
+    this._spawnParticles(
+      this.player.x + this.player.size / 2,
+      this.player.y - this.player.size / 2,
+      '#ffe082'
+    );
+    if (Math.random() < 0.3) this._showEgg(randomEggMessage());
+  }
+
+  // ---- main update ------------------------------------------------------
+  update() {
+    if (this.state !== 'playing') return;
+    const L = LEVELS[this.currentLevel];
+    const isCustom = isCustomLevel(this.currentLevel) && this.customPlay;
+
+    // Difficulty ramp + score-based scaling
+    this.speed += L.ramp;
+    this.speed += this.score * 0.00006;
+    this.distance += this.speed;
+    this.score = Math.floor(this.distance / 10);
+    if (!isCustom) this.levelLen = this.baseLen + this.score * 12;
+
+    // Player physics
+    this.orbBoostTimer = this.player.update(
+      MODES[this.currentMode].id, this.gravityDir, this.holding,
+      this.slopes, this.blocks, this.orbBoostTimer
+    );
+
+    // Spawning (custom levels use pre-built content)
+    if (!isCustom) {
+      this.spawner.update(L, this.speed, this.currentLevel, {
+        obstacles: this.obstacles,
+        orbs: this.orbs,
+        blocks: this.blocks,
+        slopes: this.slopes
+      });
+    }
+
+    // Move obstacles (non-custom spikes ride the slope surface)
+    for (const o of this.obstacles) {
+      o.x -= this.speed;
+      if (!isCustom) o.baseY = surfaceAt(o.x + o.w / 2, this.slopes).y;
+    }
+    this.obstacles = this.obstacles.filter(o => o.x + o.w > -10);
+
+    // Move orbs
+    for (const o of this.orbs) { o.x -= this.speed; o.pulse += 0.12; }
+    this.orbs = this.orbs.filter(o => o.x + o.r > -10);
+
+    // Move blocks
+    for (const b of this.blocks) b.x -= this.speed;
+    this.blocks = this.blocks.filter(b => b.x + b.w > -10);
+
+    // Move slopes
+    for (const s of this.slopes) { s.x1 -= this.speed; s.x2 -= this.speed; }
+    this.slopes = this.slopes.filter(s => s.x2 > -20);
+
+    // Easter eggs
+    if (Math.random() < 0.0012) {
+      this._showEgg(randomEggMessage());
+      if (Math.random() < 0.5) this._spawnCameo();
+    }
+    for (const c of this.cameos) { c.x -= (this.speed * 0.7 + 2); c.t++; }
+    this.cameos = this.cameos.filter(c => c.x > -50);
+
+    // Collision with spikes
+    for (const o of this.obstacles) {
+      if (hitsSpike(this.player, o)) { this._die(); break; }
+    }
+    if (this.state !== 'playing') return;
+
+    // Collision with orbs -> charge
+    const cx = this.player.x + this.player.size / 2;
+    const cy = this.player.y - this.player.size / 2;
+    for (let i = this.orbs.length - 1; i >= 0; i--) {
+      const o = this.orbs[i];
+      if (circleHitsSquare(o.x, o.y, o.r, cx, cy, this.player.size)) {
+        this.orbs.splice(i, 1);
+        this.orbsHeld++;
+        this._spawnParticles(o.x, o.y, '#ffe082');
+      }
+    }
+
+    // Particles
+    for (const p of this.particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life -= 0.03;
+    }
+    this.particles = this.particles.filter(p => p.life > 0);
+
+    this.bgOffset = (this.bgOffset + this.speed) % 80;
+    if (this.bannerTimer > 0) this.bannerTimer--;
+
+    // Level completion
+    if (this.distance >= this.levelLen) this._completeLevel();
+  }
+
+  _completeLevel() {
+    const isCustom = isCustomLevel(this.currentLevel) && this.customPlay;
+    if (isCustom) {
+      this._endRun('LEVEL COMPLETE!');
+      return;
+    }
+    if (this.currentLevel >= LAST_BUILTIN) {
+      this._endRun('YOU BEAT ALL LEVELS!');
+      return;
+    }
+    // Advance to next level
+    this.currentLevel = this.currentLevel + 1;
+    settings.level = this.currentLevel;
+    this.distance = 0;
+    this.obstacles = [];
+    this.orbs = [];
+    this.blocks = [];
+    this.slopes = [];
+    this.spawner.reset();
+    const NL = LEVELS[this.currentLevel];
+    this.speed = NL.startSpeed;
+    this.baseLen = NL.len;
+    this.levelLen = this.baseLen;
+    this.bannerText = 'LEVEL ' + (this.currentLevel + 1) + ' — ' + NL.name;
+    this.bannerTimer = 110;
+  }
+
+  _die() {
+    this.state = 'dead';
+    this.best = Math.max(this.best, this.score);
+    settings.best = this.best;
+    this.cameos = [];
+    this._spawnParticles(
+      this.player.x + this.player.size / 2,
+      this.player.y - this.player.size / 2,
+      CUBES[this.currentCube].color
+    );
+    if (Math.random() < 0.25) this._showEgg(['touch grass', 'lol', 'hi'][Math.floor(Math.random() * 3)]);
+    this.menu.show('GAME OVER<br>Score: ' + this.score + ' &nbsp; Best: ' + this.best +
+      '<br><span class="small">Press START or SPACE to retry</span>');
+  }
+
+  _endRun(title) {
+    this.state = 'dead';
+    this.best = Math.max(this.best, this.score);
+    settings.best = this.best;
+    this.menu.show(title + '<br>Score: ' + this.score +
+      '<br><span class="small">Press START or SPACE to play again</span>');
+  }
+
+  // ---- effects ----------------------------------------------------------
+  _spawnParticles(x, y, color) {
+    for (let i = 0; i < 16; i++) {
+      this.particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 9,
+        vy: (Math.random() - 0.5) * 9 - 2,
+        life: 1,
+        size: 2 + Math.random() * 3,
+        color: color || '#ffd54f'
+      });
+    }
+  }
+
+  _showEgg(text) { this.eggText = text; this.eggTimer = 150; }
+
+  _spawnCameo() {
+    const name = randomEggChar();
+    this.cameos.push({ name, x: W + 40, y: 60 + Math.random() * (GROUND_Y - 140), t: 0 });
+  }
+
+  // ---- frame ------------------------------------------------------------
+  loop() {
+    this.update();
+    if (this.eggTimer > 0) this.eggTimer--;
+    this.renderer.draw(this);
+    requestAnimationFrame(() => this.loop());
+  }
+}
