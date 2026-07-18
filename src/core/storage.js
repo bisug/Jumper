@@ -70,5 +70,11 @@ export const settings = {
   set best(v)  { storage.setNumber(STORAGE_KEYS.best, v); },
 
   get custom() { return storage.getJSON(STORAGE_KEYS.custom, null); },
-  set custom(v){ storage.setJSON(STORAGE_KEYS.custom, v); }
+  set custom(v){ storage.setJSON(STORAGE_KEYS.custom, v); },
+
+  get sound() { return storage.getNumber(STORAGE_KEYS.sound, 1) === 1; },
+  set sound(v) { storage.setNumber(STORAGE_KEYS.sound, v ? 1 : 0); },
+
+  get motion() { return storage.getNumber(STORAGE_KEYS.motion, 1) === 1; },
+  set motion(v) { storage.setNumber(STORAGE_KEYS.motion, v ? 1 : 0); }
 };

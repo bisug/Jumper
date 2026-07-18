@@ -9,25 +9,65 @@
 <body>
 <div id="wrap">
   <canvas id="game"></canvas>
+
+  <!-- In-game pause button -->
+  <button id="pauseBtn" class="icon-btn hidden" title="Pause (Esc)">❚❚</button>
+
+  <!-- Menu / start screen -->
   <div id="menu">
-    <h1>JUMPER</h1>
-    <div class="section">
-      <h2>LEVEL</h2>
-      <div id="levelList" class="row"></div>
+    <div class="menu-inner">
+      <h1>JUMPER</h1>
+      <p class="tagline">A neon dash through ten worlds.</p>
+
+      <div class="sections">
+        <section class="section collapsed" data-sec="level">
+          <button class="sec-head" type="button" aria-expanded="false">
+            <span class="sec-title">LEVEL</span>
+            <span class="sec-summary" id="levelSummary"></span>
+            <span class="sec-chev">▾</span>
+          </button>
+          <div class="sec-body"><div id="levelList" class="row levels"></div></div>
+        </section>
+        <section class="section collapsed" data-sec="mode">
+          <button class="sec-head" type="button" aria-expanded="false">
+            <span class="sec-title">MODE</span>
+            <span class="sec-summary" id="modeSummary"></span>
+            <span class="sec-chev">▾</span>
+          </button>
+          <div class="sec-body"><div id="modeList" class="row modes"></div></div>
+        </section>
+        <section class="section collapsed" data-sec="cube">
+          <button class="sec-head" type="button" aria-expanded="false">
+            <span class="sec-title">CUBE</span>
+            <span class="sec-summary" id="cubeSummary"></span>
+            <span class="sec-chev">▾</span>
+          </button>
+          <div class="sec-body"><div id="cubeList" class="row cubes"></div></div>
+        </section>
+        <section class="section collapsed" data-sec="settings">
+          <button class="sec-head" type="button" aria-expanded="false">
+            <span class="sec-title">SETTINGS</span>
+            <span class="sec-summary" id="settingsSummary"></span>
+            <span class="sec-chev">▾</span>
+          </button>
+          <div class="sec-body"><div id="toggleList" class="row toggles"></div></div>
+        </section>
+      </div>
+
+      <button id="startBtn">START</button>
+      <p id="msg">Tap a section to choose, then press START.</p>
+      <p class="hint" id="modeHint">SPACE / CLICK / TAP to jump</p>
+      <p class="hint dim" id="modeDesc"></p>
     </div>
-    <div class="section">
-      <h2>MODE</h2>
-      <div id="modeList" class="row"></div>
-    </div>
-    <div class="section">
-      <h2>CUBE</h2>
-      <div id="cubeList" class="row"></div>
-    </div>
-    <button id="startBtn">START</button>
-    <p id="msg">Choose your level, mode and cube, then press START.</p>
-    <p class="hint" id="modeHint">SPACE / CLICK / TAP to jump</p>
   </div>
 
+  <!-- Pause / result overlay -->
+  <div id="overlay" class="hidden"></div>
+
+  <!-- Toast (easter eggs) -->
+  <div id="toast"></div>
+
+  <!-- Level editor -->
   <div id="editor" class="hidden">
     <h2>LEVEL EDITOR</h2>
     <canvas id="editorCanvas" width="1920" height="450"></canvas>
@@ -46,7 +86,6 @@
     <p id="editorHint">Click/drag to paint. Pick a tool, then build your level. Saved levels load when you select "Custom".</p>
   </div>
 </div>
-
 
 <script type="module" src="src/main.js"></script>
 </body>

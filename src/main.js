@@ -29,6 +29,7 @@ function boot() {
     levelList: document.getElementById('levelList'),
     modeList: document.getElementById('modeList'),
     cubeList: document.getElementById('cubeList'),
+    toggleList: document.getElementById('toggleList'),
     startBtn: document.getElementById('startBtn'),
     editor: document.getElementById('editor'),
     editorCanvas: document.getElementById('editorCanvas'),
@@ -36,7 +37,10 @@ function boot() {
     playCustom: document.getElementById('playCustom'),
     saveCustom: document.getElementById('saveCustom'),
     clearCustom: document.getElementById('clearCustom'),
-    backEditor: document.getElementById('backEditor')
+    backEditor: document.getElementById('backEditor'),
+    overlay: document.getElementById('overlay'),
+    toast: document.getElementById('toast'),
+    pauseBtn: document.getElementById('pauseBtn')
   };
 
   const game = new Game(ctx, els);
@@ -48,14 +52,31 @@ function boot() {
   });
   input.attach(canvas);
 
+  // Pause key (Esc / P)
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      e.preventDefault();
+      game.togglePause();
+    }
+  });
+
+  // Pause button (visible only while playing)
+  els.pauseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    game.togglePause();
+  });
+
   // Start button (stop propagation so the canvas press handler doesn't also fire)
   els.startBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     game.reset();
   });
 
-  // Kick off the render/update loop
+  // Kick off the render/update loop (it also syncs the pause button)
   game.loop();
+
+  // Expose for debugging/playtest harnesses (harmless in production).
+  window.__game = game;
 }
 
 if (document.readyState === 'loading') {

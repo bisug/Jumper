@@ -33,5 +33,7 @@ export const STORAGE_KEYS = {
   level: 'jumper_level',
   mode: 'jumper_mode',
   best: 'jumper_best',
-  custom: 'jumper_custom'
+  custom: 'jumper_custom',
+  sound: 'jumper_sound',
+  motion: 'jumper_motion'
 };

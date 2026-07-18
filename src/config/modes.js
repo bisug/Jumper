@@ -4,11 +4,11 @@
  * ========================================================================= */
 
 export const MODES = [
-  { id: 'cube',   name: 'Cube' },
-  { id: 'ship',   name: 'Ship' },
-  { id: 'wave',   name: 'Wave' },
-  { id: 'ball',   name: 'Ball' },
-  { id: 'spider', name: 'Spider' }
+  { id: 'cube',   name: 'Cube',   desc: 'Classic jump. Tap to leap over spikes.' },
+  { id: 'ship',   name: 'Ship',   desc: 'Hold to fly upward, release to fall.' },
+  { id: 'wave',   name: 'Wave',   desc: 'Hold to steer up a constant diagonal.' },
+  { id: 'ball',   name: 'Ball',   desc: 'Tap to flip gravity. Rolls and bounces.' },
+  { id: 'spider', name: 'Spider', desc: 'Tap to flip gravity — teleports between surfaces.' }
 ];
 
 // Per-mode control hints shown in the menu.
@@ -22,4 +22,9 @@ export const MODE_HINTS = {
 
 export function modeHint(id) {
   return MODE_HINTS[id] || 'SPACE / CLICK / TAP';
+}
+
+export function modeDesc(id) {
+  const m = MODES.find(x => x.id === id);
+  return m ? m.desc : '';
 }

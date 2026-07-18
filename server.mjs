@@ -22,6 +22,13 @@ const MIME = {
   '.ico':  'image/x-icon'
 };
 
+// Always revalidate so the browser never serves a stale module after a code
+// change (immutable caching caused blank screens during development).
+function cacheHeader(ext) {
+  if (ext === '.html') return 'no-cache';
+  return 'no-cache';
+}
+
 const server = createServer(async (req, res) => {
   try {
     let urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -36,8 +43,12 @@ const server = createServer(async (req, res) => {
     }
 
     const data = await readFile(filePath);
-    const type = MIME[extname(filePath)] || 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': type });
+    const ext = extname(filePath);
+    const type = MIME[ext] || 'application/octet-stream';
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Cache-Control': cacheHeader(ext)
+    });
     res.end(data);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' });

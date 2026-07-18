@@ -14,12 +14,14 @@ import { LEVELS, LAST_BUILTIN, isCustomLevel } from '../config/levels.js';
 import { MODES } from '../config/modes.js';
 import { CUBES } from '../config/cubes.js';
 import { settings } from '../core/storage.js';
+import { AudioManager } from '../core/audio.js';
 import { Player } from '../entities/player.js';
 import { Spawner } from '../entities/spawner.js';
 import { hitsSpike, surfaceAt, circleHitsSquare } from '../entities/collision.js';
 import { Renderer } from '../render/renderer.js';
 import { Menu } from '../ui/menu.js';
 import { Editor } from '../ui/editor.js';
+import { Overlays } from '../ui/overlays.js';
 import { randomEggMessage, randomEggChar } from '../config/eggs.js';
 
 export class Game {
@@ -35,8 +37,10 @@ export class Game {
     this.player = new Player();
     this.spawner = new Spawner();
     this.renderer = new Renderer(ctx);
+    this.audio = new AudioManager(settings.sound);
+    this.overlays = new Overlays(els);
 
-    // State machine: 'menu' | 'playing' | 'dead' | 'editor'
+    // State machine: 'menu' | 'playing' | 'paused' | 'dead' | 'editor'
     this.state = 'menu';
     this.gravityDir = 1;
     this.holding = false;
@@ -57,6 +61,7 @@ export class Game {
     this.levelLen = 4000;
     this.baseLen = 4000;
     this.bgOffset = 0;
+    this.frame = 0;
     this.bannerTimer = 0;
     this.bannerText = '';
     this.customPlay = null;
@@ -64,6 +69,11 @@ export class Game {
     this.orbBoostTimer = 0;
     this.eggText = '';
     this.eggTimer = 0;
+
+    // Juice
+    this.shake = 0;
+    this.flash = 0;
+    this.flashColor = '#fff';
 
     // UI modules
     this.menu = new Menu(this, els, () => this.editor.open());
@@ -97,6 +107,8 @@ export class Game {
     this.orbBoostTimer = 0;
     this.eggText = '';
     this.eggTimer = 0;
+    this.shake = 0;
+    this.flash = 0;
     this.baseLen = isCustom ? this.customPlay.endX : L.len;
     this.levelLen = this.baseLen;
     this.gravityDir = 1;
@@ -107,31 +119,69 @@ export class Game {
     this.state = 'playing';
     this.els.menu.classList.add('hidden');
     this.els.editor.classList.add('hidden');
+    this.overlays.hide();
   }
 
   // ---- input handlers ---------------------------------------------------
   onPress() {
+    this.audio.resume();
     if (this.state === 'menu' || this.state === 'dead') { this.reset(); return; }
+    if (this.state === 'paused') { this.resume(); return; }
     if (this.state !== 'playing') return;
     const M = MODES[this.currentMode].id;
     if (M === 'cube') {
-      if (this.player.onGround) this.player.jump();
+      if (this.player.onGround) { this.player.jump(); this.audio.jump(); }
+      else { this._tryUseOrb(); }
     } else if (M === 'ball' || M === 'spider') {
       this._flipGravity();
+      this.audio.flip();
+      this._tryUseOrb();
     } else if (M === 'ship' || M === 'wave') {
       this.holding = true;
+      this._tryUseOrb();
     }
-    this._tryUseOrb();
   }
 
   onRelease() {
     this.holding = false;
   }
 
+  togglePause() {
+    if (this.state === 'playing') this.pause();
+    else if (this.state === 'paused') this.resume();
+  }
+
+  pause() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    this.holding = false;
+    this.overlays.showPause(
+      () => this.resume(),
+      () => this.quitToMenu()
+    );
+  }
+
+  resume() {
+    if (this.state !== 'paused') return;
+    this.state = 'playing';
+    this.overlays.hide();
+  }
+
+  quitToMenu() {
+    this.state = 'menu';
+    this.overlays.hide();
+    this.els.menu.classList.remove('hidden');
+    this.els.editor.classList.add('hidden');
+  }
+
   _flipGravity() {
     this.gravityDir *= -1;
-    if (MODES[this.currentMode].id === 'spider') {
+    const M = MODES[this.currentMode].id;
+    if (M === 'spider') {
       this.player.y = (this.gravityDir === 1) ? GROUND_Y : CEIL_Y;
+      this.player.vy = 0;
+    } else if (M === 'ball') {
+      // Reset momentum so velocity doesn't compound across flips (tunneling risk).
       this.player.vy = 0;
     }
   }
@@ -147,6 +197,7 @@ export class Game {
       this.player.y - this.player.size / 2,
       '#ffe082'
     );
+    this.audio.boost();
     if (Math.random() < 0.3) this._showEgg(randomEggMessage());
   }
 
@@ -156,12 +207,13 @@ export class Game {
     const L = LEVELS[this.currentLevel];
     const isCustom = isCustomLevel(this.currentLevel) && this.customPlay;
 
-    // Difficulty ramp + score-based scaling
+    // Difficulty ramp. Speed is capped so long runs stay playable and the
+    // level can actually be completed (see _completeLevel).
     this.speed += L.ramp;
-    this.speed += this.score * 0.00006;
+    if (this.speed > 16) this.speed = 16;
     this.distance += this.speed;
     this.score = Math.floor(this.distance / 10);
-    if (!isCustom) this.levelLen = this.baseLen + this.score * 12;
+    if (!isCustom) this.levelLen = this.baseLen + this.score * 6;
 
     // Player physics
     this.orbBoostTimer = this.player.update(
@@ -180,9 +232,10 @@ export class Game {
     }
 
     // Move obstacles (non-custom spikes ride the slope surface)
+    const hasSlopes = this.slopes.length > 0;
     for (const o of this.obstacles) {
       o.x -= this.speed;
-      if (!isCustom) o.baseY = surfaceAt(o.x + o.w / 2, this.slopes).y;
+      if (!isCustom && hasSlopes) o.baseY = surfaceAt(o.x + o.w / 2, this.slopes).y;
     }
     this.obstacles = this.obstacles.filter(o => o.x + o.w > -10);
 
@@ -221,6 +274,7 @@ export class Game {
         this.orbs.splice(i, 1);
         this.orbsHeld++;
         this._spawnParticles(o.x, o.y, '#ffe082');
+        this.audio.orb();
       }
     }
 
@@ -256,16 +310,26 @@ export class Game {
     this.blocks = [];
     this.slopes = [];
     this.spawner.reset();
+    // Full reset of player + run state so the next level starts clean
+    // (otherwise a flipped-gravity ball/spider would start mid-air and die instantly).
+    this.player.reset();
+    this.gravityDir = 1;
+    this.holding = false;
+    this.orbsHeld = 0;
+    this.orbBoostTimer = 0;
     const NL = LEVELS[this.currentLevel];
     this.speed = NL.startSpeed;
     this.baseLen = NL.len;
     this.levelLen = this.baseLen;
     this.bannerText = 'LEVEL ' + (this.currentLevel + 1) + ' — ' + NL.name;
     this.bannerTimer = 110;
+    this.audio.level();
+    this._flashScreen(NL.line, 0.5);
   }
 
   _die() {
     this.state = 'dead';
+    const isBest = this.score > this.best;
     this.best = Math.max(this.best, this.score);
     settings.best = this.best;
     this.cameos = [];
@@ -274,17 +338,35 @@ export class Game {
       this.player.y - this.player.size / 2,
       CUBES[this.currentCube].color
     );
+    this.audio.die();
+    this.shake = 16;
+    this._flashScreen('#ff3b3b', 0.6);
     if (Math.random() < 0.25) this._showEgg(['touch grass', 'lol', 'hi'][Math.floor(Math.random() * 3)]);
-    this.menu.show('GAME OVER<br>Score: ' + this.score + ' &nbsp; Best: ' + this.best +
-      '<br><span class="small">Press START or SPACE to retry</span>');
+    this.overlays.showResult({
+      title: 'GAME OVER',
+      score: this.score,
+      best: this.best,
+      isBest,
+      onRetry: () => this.reset(),
+      onMenu: () => this.quitToMenu()
+    });
   }
 
   _endRun(title) {
     this.state = 'dead';
+    const isBest = this.score > this.best;
     this.best = Math.max(this.best, this.score);
     settings.best = this.best;
-    this.menu.show(title + '<br>Score: ' + this.score +
-      '<br><span class="small">Press START or SPACE to play again</span>');
+    this.audio.win();
+    this._flashScreen('#69f0ae', 0.5);
+    this.overlays.showResult({
+      title,
+      score: this.score,
+      best: this.best,
+      isBest,
+      onRetry: () => this.reset(),
+      onMenu: () => this.quitToMenu()
+    });
   }
 
   // ---- effects ----------------------------------------------------------
@@ -301,7 +383,16 @@ export class Game {
     }
   }
 
-  _showEgg(text) { this.eggText = text; this.eggTimer = 150; }
+  _showEgg(text) {
+    this.eggText = text;
+    this.eggTimer = 150;
+    if (this.overlays) this.overlays.toast(text);
+  }
+
+  _flashScreen(color, amount) {
+    this.flashColor = color;
+    this.flash = Math.max(this.flash, amount);
+  }
 
   _spawnCameo() {
     const name = randomEggChar();
@@ -311,8 +402,22 @@ export class Game {
   // ---- frame ------------------------------------------------------------
   loop() {
     this.update();
+    this.frame++;
     if (this.eggTimer > 0) this.eggTimer--;
+    if (this.shake > 0) this.shake *= 0.86;
+    if (!settings.motion) this.shake = 0;
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - 0.04);
     this.renderer.draw(this);
+    this._syncPauseBtn();
     requestAnimationFrame(() => this.loop());
+  }
+
+  // Toggle the pause button only when its visibility actually changes
+  // (avoids per-frame DOM writes / layout thrash).
+  _syncPauseBtn() {
+    const show = this.state === 'playing' || this.state === 'paused';
+    if (show === this._pauseBtnShown) return;
+    this._pauseBtnShown = show;
+    if (this.els.pauseBtn) this.els.pauseBtn.classList.toggle('hidden', !show);
   }
 }

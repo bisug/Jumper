@@ -51,8 +51,10 @@ export class Player {
       if (orbBoostTimer > 0) orbBoostTimer--;
     } else if (modeId === 'ball') {
       accel = GRAVITY * gravityDir;
+      maxV = SHIP_MAXV; // cap so it can't tunnel through terrain
     } else if (modeId === 'spider') {
       accel = GRAVITY * gravityDir * 1.15;
+      maxV = SHIP_MAXV;
     }
 
     if (vyOverride !== null) {
@@ -62,6 +64,13 @@ export class Player {
       if (maxV !== Infinity) this.vy = Math.max(-maxV, Math.min(maxV, this.vy));
     }
     this.y += this.vy;
+
+    // Ceiling clamp for normal gravity (ship/wave holding thrust can fly up).
+    // Cube jump apex (~y=316) never reaches CEIL_Y, so this is safe for all modes.
+    if (gravityDir === 1 && this.y < CEIL_Y) {
+      this.y = CEIL_Y;
+      if (this.vy < 0) this.vy = 0;
+    }
 
     // Support resolution (ground / slopes / ceiling / blocks)
     let supported = false;

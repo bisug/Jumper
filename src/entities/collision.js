@@ -88,8 +88,10 @@ export function hitsSpike(player, s) {
  */
 export function circleHitsSquare(cx, cy, r, sqx, sqy, sqSize) {
   const half = sqSize / 2;
-  const nx = Math.max(cx - half, Math.min(sqx, cx + half));
-  const ny = Math.max(cy - half, Math.min(sqy, cy + half));
+  // Clamp the CIRCLE center into the SQUARE's bounds, then measure the
+  // distance from the circle center to that closest point on the square.
+  const nx = Math.max(sqx - half, Math.min(cx, sqx + half));
+  const ny = Math.max(sqy - half, Math.min(cy, sqy + half));
   const dx = cx - nx;
   const dy = cy - ny;
   return dx * dx + dy * dy <= r * r;
