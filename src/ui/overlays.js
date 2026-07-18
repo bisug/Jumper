@@ -50,6 +50,7 @@ export class Overlays {
           <button class="pbtn" data-act="menu">MENU</button>
         </div>
         <p class="hint">SPACE / CLICK to retry</p>
+        <p class="credit">Made by <strong>Anish Ghalan</strong> · built with GitHub Copilot &amp; VS Code</p>
       </div>`;
     o.querySelector('[data-act="retry"]').onclick = onRetry;
     o.querySelector('[data-act="menu"]').onclick = onMenu;
