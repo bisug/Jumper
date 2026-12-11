@@ -4,98 +4,129 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="description" content="Jumper — a neon Geometry-Dash-style endless jumper. Pick a level, mode and cube, then jump, fly and flip through ten worlds.">
-<meta name="theme-color" content="#0b0e1a">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef2f8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0e1a">
 <title>Jumper</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Crect x='14' y='14' width='36' height='36' rx='6' fill='none' stroke='%234dd0e1' stroke-width='6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles/main.css">
+<link rel="modulepreload" href="src/core/game.js">
+<link rel="modulepreload" href="src/core/input.js">
 </head>
 <body>
-<a class="skip-link" href="#startBtn">Skip to Start button</a>
-<div id="wrap">
-  <canvas id="game" width="960" height="540" tabindex="0"
-    aria-label="Jumper game canvas. Press Space or tap to jump or use an orb. Hold Space to fly upward in Ship and Wave modes. Tap to flip gravity in Ball and Spider modes. Press Escape or P to pause.">Your browser does not support the canvas element needed to play Jumper.</canvas>
+<main id="wrap">
+  <div id="stage">
+    <canvas id="game" width="960" height="540" tabindex="0" inert
+      aria-label="Jumper game canvas. Press Space or tap to jump or use an orb. Hold Space to fly upward in Ship and Wave modes. Tap to flip gravity in Ball and Spider modes. Press Escape or P to pause.">Your browser does not support the canvas element needed to play Jumper.</canvas>
+  </div>
 
-  <!-- In-game pause button -->
-  <button id="pauseBtn" class="icon-btn hidden" type="button" title="Pause (Esc)" aria-label="Pause game"><span aria-hidden="true">❚❚</span></button>
-
-  <!-- Menu / start screen -->
-  <main id="menu">
-    <div class="menu-inner">
-      <header>
-        <h1>JUMPER</h1>
-        <p class="tagline">A neon dash through ten worlds.</p>
-      </header>
-
-      <div class="sections">
-        <section class="section collapsed" data-sec="level" aria-label="Level">
-          <button class="sec-head" type="button" aria-expanded="false" aria-controls="levelBody">
-            <span class="sec-title">LEVEL</span>
-            <span class="sec-summary" id="levelSummary"></span>
-            <span class="sec-chev" aria-hidden="true">▾</span>
-          </button>
-          <div class="sec-body" id="levelBody"><div id="levelList" class="row levels"></div></div>
-        </section>
-        <section class="section collapsed" data-sec="mode" aria-label="Mode">
-          <button class="sec-head" type="button" aria-expanded="false" aria-controls="modeBody">
-            <span class="sec-title">MODE</span>
-            <span class="sec-summary" id="modeSummary"></span>
-            <span class="sec-chev" aria-hidden="true">▾</span>
-          </button>
-          <div class="sec-body" id="modeBody"><div id="modeList" class="row modes"></div></div>
-        </section>
-        <section class="section collapsed" data-sec="cube" aria-label="Cube">
-          <button class="sec-head" type="button" aria-expanded="false" aria-controls="cubeBody">
-            <span class="sec-title">CUBE</span>
-            <span class="sec-summary" id="cubeSummary"></span>
-            <span class="sec-chev" aria-hidden="true">▾</span>
-          </button>
-          <div class="sec-body" id="cubeBody"><div id="cubeList" class="row cubes"></div></div>
-        </section>
-        <section class="section collapsed" data-sec="settings" aria-label="Settings">
-          <button class="sec-head" type="button" aria-expanded="false" aria-controls="settingsBody">
-            <span class="sec-title">SETTINGS</span>
-            <span class="sec-summary" id="settingsSummary"></span>
-            <span class="sec-chev" aria-hidden="true">▾</span>
-          </button>
-          <div class="sec-body" id="settingsBody"><div id="toggleList" class="row toggles"></div></div>
-        </section>
-      </div>
-
-      <button id="startBtn" type="button">START</button>
-      <p id="msg" aria-live="polite">Tap a section to choose, then press START.</p>
-      <p class="hint" id="modeHint">SPACE / CLICK / TAP to jump</p>
-      <p class="hint dim" id="modeDesc" aria-live="polite"></p>
-      <footer><p class="credit">Made by <strong>Anish Ghalan</strong> · built with GitHub Copilot &amp; VS Code</p></footer>
-    </div>
-  </main>
-
-  <!-- Pause / result overlay -->
-  <dialog id="overlay" aria-labelledby="overlayTitle"></dialog>
+  <!-- In-game pause button (viewport corner, clear of the canvas HUD) -->
+  <button id="pauseBtn" class="icon-btn hidden" type="button" aria-label="Pause game"><span aria-hidden="true">❚❚</span></button>
 
   <!-- Toast (easter eggs) -->
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Menu / start screen -->
+  <section id="menu" aria-labelledby="pageTitle">
+    <a class="skip-link" href="#startBtn">Skip to Start button</a>
+    <div class="menu-inner">
+      <div class="brand-col">
+        <header>
+          <div class="logo-cube" aria-hidden="true"><span></span></div>
+          <h1 id="pageTitle">JUMPER</h1>
+          <p class="tagline">A neon dash through ten worlds.</p>
+          <p class="brand-stats"><span>10 worlds</span><span>5 modes</span><span>8 cubes</span><span>Best&nbsp;<strong id="bestScore">0</strong></span></p>
+        </header>
+
+        <button id="startBtn" type="button">START</button>
+        <p id="msg" aria-live="polite">Tap a section to choose, then press START.</p>
+        <p class="hint" id="modeHint">SPACE / CLICK / TAP to jump</p>
+        <p class="hint dim" id="modeDesc" aria-live="polite"></p>
+        <footer><p class="credit">Made by <strong>Anish Ghalan</strong> · built with GitHub Copilot &amp; VS Code</p></footer>
+      </div>
+
+      <div class="sections">
+        <section aria-labelledby="levelHeading">
+          <h2 id="levelHeading" class="visually-hidden">Level</h2>
+          <details class="section" data-sec="level" open>
+            <summary class="sec-head">
+              <span class="sec-title">Level</span>
+              <span class="sec-summary" id="levelSummary"></span>
+              <span class="sec-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="sec-body" id="levelBody"><div id="levelList" class="row levels"></div></div>
+          </details>
+        </section>
+        <section aria-labelledby="modeHeading">
+          <h2 id="modeHeading" class="visually-hidden">Mode</h2>
+          <details class="section" data-sec="mode">
+            <summary class="sec-head">
+              <span class="sec-title">Mode</span>
+              <span class="sec-summary" id="modeSummary"></span>
+              <span class="sec-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="sec-body" id="modeBody"><div id="modeList" class="row modes"></div></div>
+          </details>
+        </section>
+        <section aria-labelledby="cubeHeading">
+          <h2 id="cubeHeading" class="visually-hidden">Cube</h2>
+          <details class="section" data-sec="cube">
+            <summary class="sec-head">
+              <span class="sec-title">Cube</span>
+              <span class="sec-summary" id="cubeSummary"></span>
+              <span class="sec-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="sec-body" id="cubeBody"><div id="cubeList" class="row cubes"></div></div>
+          </details>
+        </section>
+        <section aria-labelledby="settingsHeading">
+          <h2 id="settingsHeading" class="visually-hidden">Settings</h2>
+          <details class="section" data-sec="settings">
+            <summary class="sec-head">
+              <span class="sec-title">Settings</span>
+              <span class="sec-summary" id="settingsSummary"></span>
+              <span class="sec-chev" aria-hidden="true">▾</span>
+            </summary>
+            <div class="sec-body" id="settingsBody"><div id="toggleList" class="row toggles"></div></div>
+          </details>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause / result overlay -->
+  <dialog id="overlay" aria-label="Pause or game result"></dialog>
+
   <!-- Level editor -->
   <section id="editor" class="hidden" aria-labelledby="editorTitle">
-    <h2 id="editorTitle" tabindex="-1">LEVEL EDITOR</h2>
+    <header class="editor-head">
+      <div class="logo-cube editor-cube" aria-hidden="true"><span></span></div>
+      <div>
+        <h2 id="editorTitle" tabindex="-1">LEVEL EDITOR</h2>
+        <p class="editor-sub">Paint spikes, blocks and orbs, then play your level.</p>
+      </div>
+    </header>
     <canvas id="editorCanvas" width="1920" height="450" tabindex="0"
       aria-label="Level editor grid. Use the arrow keys to move the gold cursor cell. Press Space or Enter to paint the selected tool. You can also click, drag or touch the grid to paint.">Your browser does not support the canvas element needed for the level editor.</canvas>
-    <div id="editorTools" role="group" aria-label="Editor tools">
-      <button class="tool sel" type="button" data-tool="spike" aria-pressed="true">Spike</button>
-      <button class="tool" type="button" data-tool="block" aria-pressed="false">Block</button>
-      <button class="tool" type="button" data-tool="orb" aria-pressed="false">Orb</button>
-      <button class="tool" type="button" data-tool="erase" aria-pressed="false">Erase</button>
-    </div>
-    <div id="editorBtns">
-      <button id="playCustom" class="ebtn" type="button">PLAY</button>
-      <button id="saveCustom" class="ebtn" type="button">SAVE</button>
-      <button id="clearCustom" class="ebtn" type="button">CLEAR</button>
-      <button id="backEditor" class="ebtn" type="button">BACK</button>
+    <div class="editor-toolbar">
+      <div id="editorTools" role="group" aria-label="Editor tools">
+        <button class="tool sel" type="button" data-tool="spike" aria-pressed="true">Spike</button>
+        <button class="tool" type="button" data-tool="block" aria-pressed="false">Block</button>
+        <button class="tool" type="button" data-tool="orb" aria-pressed="false">Orb</button>
+        <button class="tool" type="button" data-tool="erase" aria-pressed="false">Erase</button>
+      </div>
+      <div id="editorBtns">
+        <button id="playCustom" class="ebtn" type="button">PLAY</button>
+        <button id="saveCustom" class="ebtn" type="button">SAVE</button>
+        <button id="clearCustom" class="ebtn" type="button">CLEAR</button>
+        <button id="backEditor" class="ebtn" type="button">BACK</button>
+      </div>
     </div>
     <p id="editorHint" role="status" aria-live="polite">Click/drag to paint, or use arrow keys with Space. Pick a tool, then build your level. Saved levels load when you select "Custom".</p>
+    <p id="editorStatus" class="visually-hidden" role="status"></p>
   </section>
-</div>
+
+  <noscript><p class="noscript-msg">Jumper is a browser game and needs JavaScript to run. Please enable JavaScript, then reload this page.</p></noscript>
+</main>
 
 <script type="module" src="src/main.js"></script>
 </body>

@@ -54,6 +54,7 @@ export class Editor {
   // ---- open / draw ------------------------------------------------------
   open() {
     this.game.state = 'editor';
+    this.game._setCanvasInteractive(false);
     this.els.menu.classList.add('hidden');
     this.els.editor.classList.remove('hidden');
     this.draw();
@@ -221,6 +222,7 @@ export class Editor {
         });
         btn.classList.add('sel');
         btn.setAttribute('aria-pressed', 'true');
+        this._announceCursor();
       });
     });
   }
@@ -243,6 +245,17 @@ export class Editor {
     if (this.editTool === 'erase') this.customGrid[cell.r][cell.c] = '';
     else this.customGrid[cell.r][cell.c] = this.editTool;
     this.draw();
+    this._announceCursor();
+  }
+
+  // Screen-reader feedback for keyboard painting (cursor lives only on canvas).
+  _announceCursor() {
+    const el = document.getElementById('editorStatus');
+    if (!el) return;
+    const { r, c } = this.cursor;
+    const cell = this.customGrid[r][c];
+    el.textContent = 'Row ' + (r + 1) + ', column ' + (c + 1) + ': ' +
+      (cell ? cell : 'empty') + '. Tool: ' + this.editTool + '.';
   }
 
   _bindCanvas() {
@@ -267,6 +280,7 @@ export class Editor {
         this.cursor.r = Math.min(ROWS - 1, Math.max(0, this.cursor.r + move[0]));
         this.cursor.c = Math.min(COLS - 1, Math.max(0, this.cursor.c + move[1]));
         this.draw();
+        this._announceCursor();
       } else if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         this._paint({ ...this.cursor });
@@ -304,6 +318,6 @@ export class Editor {
     if (!h) return;
     h.textContent = t;
     clearTimeout(this._flashTimer);
-    this._flashTimer = setTimeout(() => { h.textContent = this._hintDefault; }, 2000);
+    this._flashTimer = setTimeout(() => { h.textContent = this._hintDefault; }, 4000);
   }
 }

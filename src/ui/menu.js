@@ -20,9 +20,7 @@ export class Menu {
     this.game = game;
     this.els = els;
     this.onOpenEditor = onOpenEditor;
-    // Wire once: build() runs on every selection, and the section heads are
-    // static, so re-wiring there stacked duplicate toggle listeners.
-    this._wireAccordion();
+    // Sections are native <details>/<summary> (index.html): no wiring here.
     this.build();
   }
 
@@ -41,17 +39,9 @@ export class Menu {
     if (next) next.focus();
   }
 
-  _wireAccordion() {
-    document.querySelectorAll('#menu .section').forEach((sec) => {
-      const head = sec.querySelector('.sec-head');
-      head.addEventListener('click', () => {
-        const open = sec.classList.toggle('collapsed');
-        head.setAttribute('aria-expanded', String(!open));
-      });
-    });
-  }
-
   updateSummaries() {
+    const bestEl = document.getElementById('bestScore');
+    if (bestEl) bestEl.textContent = settings.best;
     const L = LEVELS[this.game.currentLevel];
     const M = MODES[this.game.currentMode];
     const C = CUBES[this.game.currentCube];
@@ -68,7 +58,9 @@ export class Menu {
     LEVELS.forEach((L, i) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pick' + (i === this.game.currentLevel ? ' sel' : '') + (L.custom ? ' custom' : '');
+      // Custom opens the editor instead of selecting, so it never carries
+      // the selected look/state; the LEVEL summary names it when active.
+      b.className = 'pick' + (i === this.game.currentLevel && !L.custom ? ' sel' : '') + (L.custom ? ' custom' : '');
       b.setAttribute('aria-pressed', String(i === this.game.currentLevel && !L.custom));
       b.style.setProperty('--pick-line', L.line);
       const stars = L.custom ? '' :
@@ -123,8 +115,9 @@ export class Menu {
       b.className = 'pick cube' + (i === this.game.currentCube ? ' sel' : '');
       b.setAttribute('aria-pressed', String(i === this.game.currentCube));
       b.innerHTML =
-        '<span class="swatch" aria-hidden="true" style="background:' + C.color + ';color:' + C.color + '"></span>' +
+        '<span class="swatch" aria-hidden="true"></span>' +
         '<span class="pick-name">' + C.name + '</span>';
+      b.querySelector('.swatch').style.setProperty('--swatch', C.color);
       b.onclick = () => {
         this.game.currentCube = i;
         settings.cube = i;
@@ -140,6 +133,8 @@ export class Menu {
   _buildToggles() {
     const c = this.els.toggleList;
     if (!c) return;
+    // Mirror the Motion setting onto <html> so CSS animation also stops.
+    document.documentElement.classList.toggle('motion-off', !settings.motion);
     c.innerHTML = '';
     c.appendChild(this._toggle('Sound', settings.sound, (v) => {
       settings.sound = v;
@@ -148,6 +143,7 @@ export class Menu {
     }));
     c.appendChild(this._toggle('Motion', settings.motion, (v) => {
       settings.motion = v;
+      document.documentElement.classList.toggle('motion-off', !v);
       this.updateSummaries();
     }));
   }
@@ -179,7 +175,9 @@ export class Menu {
 
   show(text) {
     this.game.state = 'menu';
+    this.game._setCanvasInteractive(false);
     this.els.menu.classList.remove('hidden');
     this.els.msg.innerHTML = text || 'Tap a section to choose, then press START.';
+    this.els.startBtn?.focus({ preventScroll: true });
   }
 }

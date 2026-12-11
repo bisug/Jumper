@@ -15,19 +15,17 @@ const PORT = process.env.PORT || 8080;
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js':   'text/javascript; charset=utf-8',
+  '.mjs':  'text/javascript; charset=utf-8',
   '.css':  'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
   '.svg':  'image/svg+xml',
   '.png':  'image/png',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.woff2': 'font/woff2',
   '.ico':  'image/x-icon'
 };
-
-// Always revalidate so the browser never serves a stale module after a code
-// change (immutable caching caused blank screens during development).
-function cacheHeader(ext) {
-  if (ext === '.html') return 'no-cache';
-  return 'no-cache';
-}
 
 const server = createServer(async (req, res) => {
   try {
@@ -47,7 +45,9 @@ const server = createServer(async (req, res) => {
     const type = MIME[ext] || 'application/octet-stream';
     res.writeHead(200, {
       'Content-Type': type,
-      'Cache-Control': cacheHeader(ext)
+      // Always revalidate so the browser never serves a stale module after
+      // a code change (immutable caching caused blank screens in dev).
+      'Cache-Control': 'no-cache'
     });
     res.end(data);
   } catch {

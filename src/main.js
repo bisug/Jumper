@@ -4,26 +4,17 @@
  * thin: all game logic lives in the modules under src/.
  * ========================================================================= */
 
-import { W, H } from './config/constants.js';
 import { Game } from './core/game.js';
 import { InputManager } from './core/input.js';
 
 function boot() {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
-  canvas.width = W;
-  canvas.height = H;
-
-  // Scale canvas to fit window while keeping aspect ratio
-  function resize() {
-    const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
-    canvas.style.width = (W * scale) + 'px';
-    canvas.style.height = (H * scale) + 'px';
-  }
-  window.addEventListener('resize', resize);
-  resize();
+  // Canvas box size is CSS-only (styles/main.css #game): one sizing system,
+  // reserved before first paint, so no inline-style jumps on resize.
 
   const els = {
+    gameCanvas: canvas,
     menu: document.getElementById('menu'),
     msg: document.getElementById('msg'),
     levelList: document.getElementById('levelList'),
@@ -52,12 +43,22 @@ function boot() {
   });
   input.attach(canvas);
 
-  // Pause key (Esc / P); Esc in the editor goes back to the menu
+  // Pause key (Esc / P); Esc in the editor goes back to the menu.
+  // Single owner: while a dialog is open, Esc/P only resumes a paused game;
+  // the result dialog keeps its own native cancel handling (overlays.js).
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+    if (e.code === 'Escape' && game.state === 'editor') {
       e.preventDefault();
-      if (e.code === 'Escape' && game.state === 'editor') game.editor.back();
-      else game.togglePause();
+      game.editor.back();
+    } else if (els.overlay.open) {
+      if (game.state === 'paused') {
+        e.preventDefault();
+        game.togglePause();
+      }
+    } else {
+      e.preventDefault();
+      game.togglePause();
     }
   });
 

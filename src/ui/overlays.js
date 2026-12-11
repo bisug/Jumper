@@ -31,14 +31,16 @@ export class Overlays {
     this._escAction = onResume;
     o.innerHTML = `
       <div class="panel">
-        <h1 id="overlayTitle">PAUSED</h1>
-        <p class="sub">Take a breath.</p>
+        <h2 id="overlayTitle">PAUSED</h2>
+        <p class="sub" id="overlaySub">Take a breath.</p>
         <div class="panel-btns">
           <button class="pbtn primary" type="button" data-act="resume">RESUME</button>
           <button class="pbtn" type="button" data-act="quit">QUIT TO MENU</button>
         </div>
-        <p class="hint">ESC / P or RESUME to resume</p>
+        <p class="hint" id="overlayHint"><kbd>Esc</kbd><span aria-hidden="true">/</span><kbd>P</kbd> to resume</p>
       </div>`;
+    o.setAttribute('aria-labelledby', 'overlayTitle');
+    o.setAttribute('aria-describedby', 'overlaySub overlayHint');
     o.querySelector('[data-act="resume"]').onclick = onResume;
     o.querySelector('[data-act="quit"]').onclick = onQuit;
     this._show();
@@ -49,9 +51,9 @@ export class Overlays {
     o.dataset.kind = 'result';
     this._escAction = null;
     o.innerHTML = `
-      <div class="panel">
-        <h1 id="overlayTitle">${title}</h1>
-        <div class="score-row">
+      <div class="panel ${title === 'GAME OVER' ? 'lose' : 'win'}">
+        <h2 id="overlayTitle">${title}</h2>
+        <div class="score-row" id="overlayScores">
           <div class="score-box">
             <span class="label">SCORE</span>
             <span class="value">${score}</span>
@@ -66,8 +68,10 @@ export class Overlays {
           <button class="pbtn primary" type="button" data-act="retry">RETRY</button>
           <button class="pbtn" type="button" data-act="menu">MENU</button>
         </div>
-        <p class="hint">SPACE or RETRY to retry</p>
+        <p class="hint" id="overlayHint"><kbd>Space</kbd> to retry</p>
       </div>`;
+    o.setAttribute('aria-labelledby', 'overlayTitle');
+    o.setAttribute('aria-describedby', 'overlayScores overlayHint');
     o.querySelector('[data-act="retry"]').onclick = onRetry;
     o.querySelector('[data-act="menu"]').onclick = onMenu;
     this._show();
@@ -78,6 +82,8 @@ export class Overlays {
     this._escAction = null;
     if (o.open) o.close();
     o.innerHTML = '';
+    o.removeAttribute('aria-labelledby');
+    o.removeAttribute('aria-describedby');
     o.dataset.kind = '';
   }
 
@@ -90,9 +96,10 @@ export class Overlays {
     t.textContent = text;
     t.classList.add('show');
     clearTimeout(this._toastTimer);
+    // Hold long enough to read; keep the text for the live region (only
+    // the visual fade is removed).
     this._toastTimer = setTimeout(() => {
       t.classList.remove('show');
-      t.textContent = '';
-    }, 1400);
+    }, 3500);
   }
 }

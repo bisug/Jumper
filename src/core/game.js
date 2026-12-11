@@ -42,6 +42,7 @@ export class Game {
 
     // State machine: 'menu' | 'playing' | 'paused' | 'dead' | 'editor'
     this.state = 'menu';
+    this._canvasInteractive = false;
     this.gravityDir = 1;
     this.holding = false;
 
@@ -78,6 +79,19 @@ export class Game {
     // UI modules
     this.menu = new Menu(this, els, () => this.editor.open());
     this.editor = new Editor(this, els);
+  }
+
+  // The canvas is inert whenever a menu, editor or dialog owns the screen,
+  // and interactive (with focus) only while playing.
+  _setCanvasInteractive(on) {
+    if (!this.els.gameCanvas || on === this._canvasInteractive) return;
+    this._canvasInteractive = on;
+    this.els.gameCanvas.inert = !on;
+  }
+
+  _focusGameCanvas() {
+    this._setCanvasInteractive(true);
+    this.els.gameCanvas?.focus({ preventScroll: true });
   }
 
   _clamp(v, len) {
@@ -120,6 +134,7 @@ export class Game {
     this.els.menu.classList.add('hidden');
     this.els.editor.classList.add('hidden');
     this.overlays.hide();
+    this._focusGameCanvas();
   }
 
   // ---- input handlers ---------------------------------------------------
@@ -165,14 +180,17 @@ export class Game {
     if (this.state !== 'paused') return;
     this.state = 'playing';
     this.overlays.hide();
+    this._focusGameCanvas();
   }
 
   quitToMenu() {
     this.state = 'menu';
+    this._setCanvasInteractive(false);
     this.overlays.hide();
     this.els.menu.classList.remove('hidden');
     this.els.editor.classList.add('hidden');
     this.menu.updateSummaries();
+    this.els.startBtn?.focus({ preventScroll: true });
   }
 
   _flipGravity() {
@@ -420,6 +438,7 @@ export class Game {
     const show = this.state === 'playing';
     if (show === this._pauseBtnShown) return;
     this._pauseBtnShown = show;
+    this._setCanvasInteractive(show);
     if (this.els.pauseBtn) this.els.pauseBtn.classList.toggle('hidden', !show);
   }
 }
