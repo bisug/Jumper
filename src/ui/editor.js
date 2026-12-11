@@ -215,6 +215,7 @@ export class Editor {
   _bindTools() {
     this.els.editorTools.querySelectorAll('.tool').forEach(btn => {
       btn.addEventListener('click', () => {
+        this.game.audio.click();
         this.editTool = btn.dataset.tool;
         this.els.editorTools.querySelectorAll('.tool').forEach(b => {
           b.classList.remove('sel');

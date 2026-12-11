@@ -30,30 +30,41 @@ export class Spawner {
    * @param {number} levelIdx current level index (for slope frequency)
    * @param {object} world    { obstacles, orbs, blocks, slopes }
    */
-  update(L, speed, levelIdx, world) {
-    // Spikes
+  update(L, speed, levelIdx, world, modeId = 'cube') {
+    // Spikes (skip while a low block is entering: spikes under a block
+    // the player must land on would be an unavoidable hit)
     this.spawnTimer++;
     if (this.spawnTimer >= this.nextSpawn) {
-      this._spawnObstacle(L, world.obstacles);
+      const lowBlockNear = world.blocks.some(b => b.x > W - 180 && b.y + b.h > GROUND_Y - 90);
       this.spawnTimer = 0;
-      const base = Math.max(40, L.gap - speed * 1.5);
-      this.nextSpawn = base + Math.random() * 40;
+      if (lowBlockNear) {
+        this.nextSpawn = 30 + Math.random() * 20;
+      } else {
+        this._spawnObstacle(L, world.obstacles);
+        const base = Math.max(40, L.gap - speed * 1.5);
+        this.nextSpawn = base + Math.random() * 40;
+      }
     }
 
     // Orbs
     this.orbTimer++;
     if (this.orbTimer >= this.nextOrb) {
-      this._spawnOrb(world.orbs);
+      this._spawnOrb(world.orbs, modeId);
       this.orbTimer = 0;
       this.nextOrb = 90 + Math.random() * 120;
     }
 
-    // Blocks
+    // Blocks (skip while a spike cluster is entering for the same reason)
     this.blockTimer++;
     if (this.blockTimer >= this.nextBlock) {
-      this._spawnBlock(world.blocks);
+      const spikeNear = world.obstacles.some(o => o.x > W - 180);
       this.blockTimer = 0;
-      this.nextBlock = 220 + Math.random() * 200;
+      if (spikeNear) {
+        this.nextBlock = 50;
+      } else {
+        this._spawnBlock(world.blocks);
+        this.nextBlock = 220 + Math.random() * 200;
+      }
     }
 
     // Slopes (more frequent at higher levels)
@@ -74,10 +85,13 @@ export class Spawner {
     }
   }
 
-  _spawnOrb(orbs) {
+  _spawnOrb(orbs, modeId) {
     const r = 16;
-    // Keep orbs within the player's jump reach (~133px above ground at apex)
-    const y = GROUND_Y - 70 - Math.random() * 50;
+    // Ground modes: keep orbs within jump reach (~133px above ground).
+    // Ship/wave roam the full height, so spread orbs across the playfield.
+    const y = (modeId === 'ship' || modeId === 'wave')
+      ? 90 + Math.random() * (GROUND_Y - 170)
+      : GROUND_Y - 70 - Math.random() * 50;
     orbs.push({ x: W + r, y, r, pulse: Math.random() * Math.PI * 2 });
   }
 

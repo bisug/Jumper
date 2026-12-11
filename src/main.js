@@ -62,6 +62,17 @@ function boot() {
     }
   });
 
+  // Losing focus mid-hold would strand `holding` true (missed keyup):
+  // release thrust and auto-pause so the run can't die unattended.
+  const releaseAndPause = () => {
+    game.onRelease();
+    if (game.state === 'playing') game.pause();
+  };
+  window.addEventListener('blur', releaseAndPause);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseAndPause();
+  });
+
   // Pause button (visible only while playing)
   els.pauseBtn.addEventListener('click', (e) => {
     e.stopPropagation();

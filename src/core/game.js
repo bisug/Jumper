@@ -43,6 +43,10 @@ export class Game {
     // State machine: 'menu' | 'playing' | 'paused' | 'dead' | 'editor'
     this.state = 'menu';
     this._canvasInteractive = false;
+    this._jumpBuffer = 0;
+    this._coyote = 0;
+    this._lastT = undefined;
+    this._acc = 0;
     this.gravityDir = 1;
     this.holding = false;
 
@@ -94,6 +98,13 @@ export class Game {
     this.els.gameCanvas?.focus({ preventScroll: true });
   }
 
+  // Persist best score whenever a run ends for any reason (death, win,
+  // level complete, quitting to menu) so progress is never lost.
+  _bankBest() {
+    if (this.score > this.best) this.best = this.score;
+    settings.best = this.best;
+  }
+
   _clamp(v, len) {
     v = v | 0;
     return v >= 0 && v < len ? v : 0;
@@ -127,6 +138,8 @@ export class Game {
     this.levelLen = this.baseLen;
     this.gravityDir = 1;
     this.holding = false;
+    this._jumpBuffer = 0;
+    this._coyote = 0;
     this.bannerText = 'LEVEL ' + (this.currentLevel + 1) + ' — ' + L.name +
       '  [' + MODES[this.currentMode].name + ']';
     this.bannerTimer = 110;
@@ -145,8 +158,13 @@ export class Game {
     if (this.state !== 'playing') return;
     const M = MODES[this.currentMode].id;
     if (M === 'cube') {
-      if (this.player.onGround) { this.player.jump(); this.audio.jump(); }
-      else { this._tryUseOrb(); }
+      if (this.player.onGround || this._coyote > 0) {
+        this.player.jump(); this.audio.jump();
+        this._coyote = 0; this._jumpBuffer = 0;
+      } else {
+        this._tryUseOrb();
+        this._jumpBuffer = 7; // late tap hops on landing instead of being eaten
+      }
     } else if (M === 'ball' || M === 'spider') {
       this._flipGravity();
       this.audio.flip();
@@ -184,6 +202,7 @@ export class Game {
   }
 
   quitToMenu() {
+    this._bankBest();
     this.state = 'menu';
     this._setCanvasInteractive(false);
     this.overlays.hide();
@@ -240,6 +259,22 @@ export class Game {
       this.slopes, this.blocks, this.orbBoostTimer
     );
 
+    // Jump buffer + coyote time (cube mode only)
+    if (MODES[this.currentMode].id === 'cube') {
+      if (this.player.onGround) {
+        this._coyote = 6;
+        if (this._jumpBuffer > 0) {
+          this._jumpBuffer = 0;
+          this._coyote = 0;
+          this.player.jump();
+          this.audio.jump();
+        }
+      } else if (this._coyote > 0) {
+        this._coyote--;
+      }
+      if (this._jumpBuffer > 0) this._jumpBuffer--;
+    }
+
     // Spawning (custom levels use pre-built content)
     if (!isCustom) {
       this.spawner.update(L, this.speed, this.currentLevel, {
@@ -247,7 +282,7 @@ export class Game {
         orbs: this.orbs,
         blocks: this.blocks,
         slopes: this.slopes
-      });
+      }, MODES[this.currentMode].id);
     }
 
     // Move obstacles (non-custom spikes ride the slope surface)
@@ -321,6 +356,7 @@ export class Game {
       return;
     }
     // Advance to next level
+    this._bankBest();
     this.currentLevel = this.currentLevel + 1;
     settings.level = this.currentLevel;
     this.distance = 0;
@@ -334,6 +370,8 @@ export class Game {
     this.player.reset();
     this.gravityDir = 1;
     this.holding = false;
+    this._jumpBuffer = 0;
+    this._coyote = 0;
     this.orbsHeld = 0;
     this.orbBoostTimer = 0;
     const NL = LEVELS[this.currentLevel];
@@ -349,8 +387,7 @@ export class Game {
   _die() {
     this.state = 'dead';
     const isBest = this.score > this.best;
-    this.best = Math.max(this.best, this.score);
-    settings.best = this.best;
+    this._bankBest();
     this.cameos = [];
     this._spawnParticles(
       this.player.x + this.player.size / 2,
@@ -373,8 +410,7 @@ export class Game {
   _endRun(title) {
     this.state = 'dead';
     const isBest = this.score > this.best;
-    this.best = Math.max(this.best, this.score);
-    settings.best = this.best;
+    this._bankBest();
     this.audio.win();
     this._flashScreen('#69f0ae', 0.5);
     this.overlays.showResult({
@@ -419,16 +455,34 @@ export class Game {
   }
 
   // ---- frame ------------------------------------------------------------
-  loop() {
-    this.update();
-    this.frame++;
-    if (this.eggTimer > 0) this.eggTimer--;
-    if (this.shake > 0) this.shake *= 0.86;
-    if (!settings.motion) this.shake = 0;
-    if (this.flash > 0) this.flash = Math.max(0, this.flash - 0.04);
+  // Fixed timestep: simulation always advances at 60 steps/sec regardless
+  // of display refresh rate (120Hz/144Hz screens must not run the game
+  // fast). Rendering happens once per rAF; catch-up steps are capped and
+  // any backlog is dropped instead of spiraling after a tab switch.
+  loop(timestamp) {
+    if (timestamp === undefined) timestamp = performance.now();
+    if (this._lastT === undefined) this._lastT = timestamp;
+    let elapsed = timestamp - this._lastT;
+    this._lastT = timestamp;
+    if (elapsed > 250) elapsed = 250;
+    if (elapsed < 0) elapsed = 0;
+    this._acc += elapsed;
+    const STEP = 1000 / 60;
+    let steps = 0;
+    while (this._acc >= STEP && steps < 5) {
+      this.update();
+      this.frame++;
+      if (this.eggTimer > 0) this.eggTimer--;
+      if (this.shake > 0) this.shake *= 0.86;
+      if (!settings.motion) this.shake = 0;
+      if (this.flash > 0) this.flash = Math.max(0, this.flash - 0.04);
+      this._acc -= STEP;
+      steps++;
+    }
+    if (steps === 5) this._acc = 0;
     this.renderer.draw(this);
     this._syncPauseBtn();
-    requestAnimationFrame(() => this.loop());
+    requestAnimationFrame((t) => this.loop(t));
   }
 
   // Toggle the pause button only when its visibility actually changes

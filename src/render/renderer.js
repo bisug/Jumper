@@ -262,14 +262,14 @@ export class Renderer {
     ctx.font = 'bold 30px Segoe UI, sans-serif';
     ctx.fillText(String(game.score), 22, 58);
 
-    // Best (top-right)
+    // Best (top-right; inset clears the DOM pause button at full-bleed)
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = 'bold 13px Segoe UI, sans-serif';
-    ctx.fillText('BEST', W - 22, 28);
+    ctx.fillText('BEST', W - 58, 28);
     ctx.fillStyle = '#ffe082';
     ctx.font = 'bold 30px Segoe UI, sans-serif';
-    ctx.fillText(String(game.best), W - 22, 58);
+    ctx.fillText(String(game.best), W - 58, 58);
 
     // Orb charge (center)
     ctx.textAlign = 'center';

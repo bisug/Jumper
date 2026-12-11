@@ -71,6 +71,7 @@ export class Menu {
         (L.desc ? '<span class="pick-desc">' + L.desc + '</span>' : '') +
         stars;
       b.onclick = () => {
+        this.game.audio.click();
         if (L.custom) { this.onOpenEditor(); return; }
         this.game.currentLevel = i;
         settings.level = i;
@@ -94,6 +95,7 @@ export class Menu {
         '<span class="pick-name">' + M.name + '</span>' +
         '<span class="pick-desc">' + M.desc + '</span>';
       b.onclick = () => {
+        this.game.audio.click();
         this.game.currentMode = i;
         settings.mode = i;
         this.build();
@@ -119,6 +121,7 @@ export class Menu {
         '<span class="pick-name">' + C.name + '</span>';
       b.querySelector('.swatch').style.setProperty('--swatch', C.color);
       b.onclick = () => {
+        this.game.audio.click();
         this.game.currentCube = i;
         settings.cube = i;
         this.build();
@@ -157,6 +160,7 @@ export class Menu {
     wrap.innerHTML = '<span class="toggle-label">' + label + '</span>' +
       '<span class="toggle-switch" aria-hidden="true"><span class="knob"></span></span>';
     wrap.onclick = () => {
+      this.game.audio.click();
       const next = !wrap.classList.contains('on');
       wrap.classList.toggle('on', next);
       wrap.setAttribute('aria-checked', String(next));
