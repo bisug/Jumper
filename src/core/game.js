@@ -172,6 +172,7 @@ export class Game {
     this.overlays.hide();
     this.els.menu.classList.remove('hidden');
     this.els.editor.classList.add('hidden');
+    this.menu.updateSummaries();
   }
 
   _flipGravity() {
@@ -321,7 +322,7 @@ export class Game {
     this.speed = NL.startSpeed;
     this.baseLen = NL.len;
     this.levelLen = this.baseLen;
-    this.bannerText = 'LEVEL ' + (this.currentLevel + 1) + ' — ' + NL.name;
+    this.bannerText = 'LEVEL COMPLETE! LEVEL ' + (this.currentLevel + 1) + ' — ' + NL.name;
     this.bannerTimer = 110;
     this.audio.level();
     this._flashScreen(NL.line, 0.5);
@@ -341,7 +342,6 @@ export class Game {
     this.audio.die();
     this.shake = 16;
     this._flashScreen('#ff3b3b', 0.6);
-    if (Math.random() < 0.25) this._showEgg(['touch grass', 'lol', 'hi'][Math.floor(Math.random() * 3)]);
     this.overlays.showResult({
       title: 'GAME OVER',
       score: this.score,
@@ -390,6 +390,7 @@ export class Game {
   }
 
   _flashScreen(color, amount) {
+    if (!settings.motion) return;
     this.flashColor = color;
     this.flash = Math.max(this.flash, amount);
   }
@@ -415,7 +416,8 @@ export class Game {
   // Toggle the pause button only when its visibility actually changes
   // (avoids per-frame DOM writes / layout thrash).
   _syncPauseBtn() {
-    const show = this.state === 'playing' || this.state === 'paused';
+    // Hidden while paused: the dialog behind it owns focus then.
+    const show = this.state === 'playing';
     if (show === this._pauseBtnShown) return;
     this._pauseBtnShown = show;
     if (this.els.pauseBtn) this.els.pauseBtn.classList.toggle('hidden', !show);

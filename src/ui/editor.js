@@ -19,6 +19,8 @@ export class Editor {
 
     this.editTool = 'spike';
     this.painting = false;
+    this.cursor = { r: ROWS - 1, c: 2 };
+    this._hintDefault = document.getElementById('editorHint')?.textContent || '';
     this.customGrid = this._load();
 
     this._bindTools();
@@ -55,6 +57,7 @@ export class Editor {
     this.els.menu.classList.add('hidden');
     this.els.editor.classList.remove('hidden');
     this.draw();
+    document.getElementById('editorTitle')?.focus();
   }
 
   draw() {
@@ -104,6 +107,11 @@ export class Editor {
         }
       }
     }
+
+    // keyboard cursor cell
+    ctx.strokeStyle = '#ffe082';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(this.cursor.c * TILE + 1, this.cursor.r * TILE + 1, TILE - 2, TILE - 2);
 
     // preview at the start (shows your chosen cube + mode)
     const C = CUBES[this.game.currentCube];
@@ -183,14 +191,23 @@ export class Editor {
   }
 
   play() {
+    if (!this.customGrid.flat().some(Boolean)) {
+      this._flash('Place at least one spike, block, or orb first.');
+      return;
+    }
+    settings.custom = this.customGrid;
     this.game.customPlay = this.buildCustomLevel();
     this.game.currentLevel = LEVELS.length - 1; // Custom
+    settings.level = this.game.currentLevel;
     this.game.reset();
   }
 
   back() {
     this.els.editor.classList.add('hidden');
     this.game.menu.show();
+    // Return focus to the Custom level button that opened the editor.
+    const picks = document.querySelectorAll('#levelList .pick');
+    picks[picks.length - 1]?.focus();
   }
 
   // ---- input binding ----------------------------------------------------
@@ -198,8 +215,12 @@ export class Editor {
     this.els.editorTools.querySelectorAll('.tool').forEach(btn => {
       btn.addEventListener('click', () => {
         this.editTool = btn.dataset.tool;
-        this.els.editorTools.querySelectorAll('.tool').forEach(b => b.classList.remove('sel'));
+        this.els.editorTools.querySelectorAll('.tool').forEach(b => {
+          b.classList.remove('sel');
+          b.setAttribute('aria-pressed', 'false');
+        });
         btn.classList.add('sel');
+        btn.setAttribute('aria-pressed', 'true');
       });
     });
   }
@@ -218,6 +239,7 @@ export class Editor {
 
   _paint(cell) {
     if (!cell) return;
+    this.cursor = { r: cell.r, c: cell.c };
     if (this.editTool === 'erase') this.customGrid[cell.r][cell.c] = '';
     else this.customGrid[cell.r][cell.c] = this.editTool;
     this.draw();
@@ -234,19 +256,54 @@ export class Editor {
       e.preventDefault(); if (this.painting) this._paint(this._cellFromEvent(e.touches[0]));
     }, { passive: false });
     window.addEventListener('touchend', () => { this.painting = false; });
+    // Keyboard alternative to painting: arrows move the cursor, Space/Enter paints.
+    this.canvas.addEventListener('keydown', (e) => {
+      const moves = {
+        ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0],
+      };
+      const move = moves[e.code];
+      if (move) {
+        e.preventDefault();
+        this.cursor.r = Math.min(ROWS - 1, Math.max(0, this.cursor.r + move[0]));
+        this.cursor.c = Math.min(COLS - 1, Math.max(0, this.cursor.c + move[1]));
+        this.draw();
+      } else if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        this._paint({ ...this.cursor });
+      }
+    });
   }
 
   _bindButtons() {
     this.els.playCustom.addEventListener('click', () => this.play());
     this.els.saveCustom.addEventListener('click', () => this.save());
-    this.els.clearCustom.addEventListener('click', () => this.clear());
+    // Two-step clear: first click arms, second click within 3s clears.
+    this.els.clearCustom.addEventListener('click', () => {
+      const btn = this.els.clearCustom;
+      if (!btn.classList.contains('armed')) {
+        btn.classList.add('armed');
+        btn.textContent = 'SURE?';
+        clearTimeout(this._armTimer);
+        this._armTimer = setTimeout(() => {
+          btn.classList.remove('armed');
+          btn.textContent = 'CLEAR';
+        }, 3000);
+        return;
+      }
+      clearTimeout(this._armTimer);
+      btn.classList.remove('armed');
+      btn.textContent = 'CLEAR';
+      this.clear();
+      this._flash('Cleared. Press SAVE to keep it cleared.');
+    });
     this.els.backEditor.addEventListener('click', () => this.back());
   }
 
   _flash(t) {
     const h = document.getElementById('editorHint');
-    const old = h.textContent;
+    if (!h) return;
     h.textContent = t;
-    setTimeout(() => { h.textContent = old; }, 1200);
+    clearTimeout(this._flashTimer);
+    this._flashTimer = setTimeout(() => { h.textContent = this._hintDefault; }, 2000);
   }
 }

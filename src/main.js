@@ -52,11 +52,12 @@ function boot() {
   });
   input.attach(canvas);
 
-  // Pause key (Esc / P)
+  // Pause key (Esc / P); Esc in the editor goes back to the menu
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
-      game.togglePause();
+      if (e.code === 'Escape' && game.state === 'editor') game.editor.back();
+      else game.togglePause();
     }
   });
 

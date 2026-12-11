@@ -2,90 +2,99 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Jumper — a neon Geometry-Dash-style endless jumper. Pick a level, mode and cube, then jump, fly and flip through ten worlds.">
+<meta name="theme-color" content="#0b0e1a">
+<meta name="color-scheme" content="dark">
 <title>Jumper</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
+<a class="skip-link" href="#startBtn">Skip to Start button</a>
 <div id="wrap">
-  <canvas id="game"></canvas>
+  <canvas id="game" width="960" height="540" tabindex="0"
+    aria-label="Jumper game canvas. Press Space or tap to jump or use an orb. Hold Space to fly upward in Ship and Wave modes. Tap to flip gravity in Ball and Spider modes. Press Escape or P to pause.">Your browser does not support the canvas element needed to play Jumper.</canvas>
 
   <!-- In-game pause button -->
-  <button id="pauseBtn" class="icon-btn hidden" title="Pause (Esc)">❚❚</button>
+  <button id="pauseBtn" class="icon-btn hidden" type="button" title="Pause (Esc)" aria-label="Pause game"><span aria-hidden="true">❚❚</span></button>
 
   <!-- Menu / start screen -->
-  <div id="menu">
+  <main id="menu">
     <div class="menu-inner">
-      <h1>JUMPER</h1>
-      <p class="tagline">A neon dash through ten worlds.</p>
+      <header>
+        <h1>JUMPER</h1>
+        <p class="tagline">A neon dash through ten worlds.</p>
+      </header>
 
       <div class="sections">
-        <section class="section collapsed" data-sec="level">
-          <button class="sec-head" type="button" aria-expanded="false">
+        <section class="section collapsed" data-sec="level" aria-label="Level">
+          <button class="sec-head" type="button" aria-expanded="false" aria-controls="levelBody">
             <span class="sec-title">LEVEL</span>
             <span class="sec-summary" id="levelSummary"></span>
-            <span class="sec-chev">▾</span>
+            <span class="sec-chev" aria-hidden="true">▾</span>
           </button>
-          <div class="sec-body"><div id="levelList" class="row levels"></div></div>
+          <div class="sec-body" id="levelBody"><div id="levelList" class="row levels"></div></div>
         </section>
-        <section class="section collapsed" data-sec="mode">
-          <button class="sec-head" type="button" aria-expanded="false">
+        <section class="section collapsed" data-sec="mode" aria-label="Mode">
+          <button class="sec-head" type="button" aria-expanded="false" aria-controls="modeBody">
             <span class="sec-title">MODE</span>
             <span class="sec-summary" id="modeSummary"></span>
-            <span class="sec-chev">▾</span>
+            <span class="sec-chev" aria-hidden="true">▾</span>
           </button>
-          <div class="sec-body"><div id="modeList" class="row modes"></div></div>
+          <div class="sec-body" id="modeBody"><div id="modeList" class="row modes"></div></div>
         </section>
-        <section class="section collapsed" data-sec="cube">
-          <button class="sec-head" type="button" aria-expanded="false">
+        <section class="section collapsed" data-sec="cube" aria-label="Cube">
+          <button class="sec-head" type="button" aria-expanded="false" aria-controls="cubeBody">
             <span class="sec-title">CUBE</span>
             <span class="sec-summary" id="cubeSummary"></span>
-            <span class="sec-chev">▾</span>
+            <span class="sec-chev" aria-hidden="true">▾</span>
           </button>
-          <div class="sec-body"><div id="cubeList" class="row cubes"></div></div>
+          <div class="sec-body" id="cubeBody"><div id="cubeList" class="row cubes"></div></div>
         </section>
-        <section class="section collapsed" data-sec="settings">
-          <button class="sec-head" type="button" aria-expanded="false">
+        <section class="section collapsed" data-sec="settings" aria-label="Settings">
+          <button class="sec-head" type="button" aria-expanded="false" aria-controls="settingsBody">
             <span class="sec-title">SETTINGS</span>
             <span class="sec-summary" id="settingsSummary"></span>
-            <span class="sec-chev">▾</span>
+            <span class="sec-chev" aria-hidden="true">▾</span>
           </button>
-          <div class="sec-body"><div id="toggleList" class="row toggles"></div></div>
+          <div class="sec-body" id="settingsBody"><div id="toggleList" class="row toggles"></div></div>
         </section>
       </div>
 
-      <button id="startBtn">START</button>
-      <p id="msg">Tap a section to choose, then press START.</p>
+      <button id="startBtn" type="button">START</button>
+      <p id="msg" aria-live="polite">Tap a section to choose, then press START.</p>
       <p class="hint" id="modeHint">SPACE / CLICK / TAP to jump</p>
-      <p class="hint dim" id="modeDesc"></p>
-      <p class="credit">Made by <strong>Anish Ghalan</strong> · built with GitHub Copilot &amp; VS Code</p>
+      <p class="hint dim" id="modeDesc" aria-live="polite"></p>
+      <footer><p class="credit">Made by <strong>Anish Ghalan</strong> · built with GitHub Copilot &amp; VS Code</p></footer>
     </div>
-  </div>
+  </main>
 
   <!-- Pause / result overlay -->
-  <div id="overlay" class="hidden"></div>
+  <dialog id="overlay" aria-labelledby="overlayTitle"></dialog>
 
   <!-- Toast (easter eggs) -->
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <!-- Level editor -->
-  <div id="editor" class="hidden">
-    <h2>LEVEL EDITOR</h2>
-    <canvas id="editorCanvas" width="1920" height="450"></canvas>
-    <div id="editorTools">
-      <button class="tool sel" data-tool="spike">Spike</button>
-      <button class="tool" data-tool="block">Block</button>
-      <button class="tool" data-tool="orb">Orb</button>
-      <button class="tool" data-tool="erase">Erase</button>
+  <section id="editor" class="hidden" aria-labelledby="editorTitle">
+    <h2 id="editorTitle" tabindex="-1">LEVEL EDITOR</h2>
+    <canvas id="editorCanvas" width="1920" height="450" tabindex="0"
+      aria-label="Level editor grid. Use the arrow keys to move the gold cursor cell. Press Space or Enter to paint the selected tool. You can also click, drag or touch the grid to paint.">Your browser does not support the canvas element needed for the level editor.</canvas>
+    <div id="editorTools" role="group" aria-label="Editor tools">
+      <button class="tool sel" type="button" data-tool="spike" aria-pressed="true">Spike</button>
+      <button class="tool" type="button" data-tool="block" aria-pressed="false">Block</button>
+      <button class="tool" type="button" data-tool="orb" aria-pressed="false">Orb</button>
+      <button class="tool" type="button" data-tool="erase" aria-pressed="false">Erase</button>
     </div>
     <div id="editorBtns">
-      <button id="playCustom" class="ebtn">PLAY</button>
-      <button id="saveCustom" class="ebtn">SAVE</button>
-      <button id="clearCustom" class="ebtn">CLEAR</button>
-      <button id="backEditor" class="ebtn">BACK</button>
+      <button id="playCustom" class="ebtn" type="button">PLAY</button>
+      <button id="saveCustom" class="ebtn" type="button">SAVE</button>
+      <button id="clearCustom" class="ebtn" type="button">CLEAR</button>
+      <button id="backEditor" class="ebtn" type="button">BACK</button>
     </div>
-    <p id="editorHint">Click/drag to paint. Pick a tool, then build your level. Saved levels load when you select "Custom".</p>
-  </div>
+    <p id="editorHint" role="status" aria-live="polite">Click/drag to paint, or use arrow keys with Space. Pick a tool, then build your level. Saved levels load when you select "Custom".</p>
+  </section>
 </div>
 
 <script type="module" src="src/main.js"></script>

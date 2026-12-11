@@ -29,8 +29,16 @@ export class InputManager {
     canvas.addEventListener('touchend', this._onTouchEnd, { passive: false });
   }
 
+  // Space/ArrowUp on a focused control must activate that control, not the
+  // game (WCAG 2.1.1). The game canvas itself is not in this list, so
+  // keyboard play still works when the canvas (or body) has focus.
+  _onInteractive = (e) =>
+    e.target instanceof Element &&
+    e.target.closest('button, a, input, select, textarea, [contenteditable]');
+
   _onKeyDown = (e) => {
     if (e.code === 'Space' || e.code === 'ArrowUp') {
+      if (this._onInteractive(e)) return;
       e.preventDefault();
       if (e.repeat) return; // ignore auto-repeat
       this.onPress();
@@ -39,6 +47,7 @@ export class InputManager {
 
   _onKeyUp = (e) => {
     if (e.code === 'Space' || e.code === 'ArrowUp') {
+      if (this._onInteractive(e)) return;
       e.preventDefault();
       this.onRelease();
     }

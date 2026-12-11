@@ -75,6 +75,10 @@ export const settings = {
   get sound() { return storage.getNumber(STORAGE_KEYS.sound, 1) === 1; },
   set sound(v) { storage.setNumber(STORAGE_KEYS.sound, v ? 1 : 0); },
 
-  get motion() { return storage.getNumber(STORAGE_KEYS.motion, 1) === 1; },
+  // Default to still when the OS asks for reduced motion and no saved choice exists.
+  get motion() {
+    const fallback = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+    return storage.getNumber(STORAGE_KEYS.motion, fallback) === 1;
+  },
   set motion(v) { storage.setNumber(STORAGE_KEYS.motion, v ? 1 : 0); }
 };

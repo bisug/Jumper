@@ -128,7 +128,8 @@ export class Renderer {
 
     this._hud(game);
     this._banner(game);
-    this._egg(game);
+    // Easter-egg text is shown only by the DOM toast (role="status") —
+    // drawing it here too showed the same string twice on screen.
   }
 
   _background(game) {
@@ -329,16 +330,5 @@ export class Renderer {
     ctx.fillText(game.bannerText, W / 2, H / 2 - 40);
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
-  }
-
-  _egg(game) {
-    if (game.eggTimer <= 0) return;
-    const ctx = this.ctx;
-    ctx.globalAlpha = Math.min(1, game.eggTimer / 30);
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 26px Segoe UI, sans-serif';
-    ctx.fillStyle = '#fff';
-    ctx.fillText(game.eggText, W / 2, 120);
-    ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
 }
